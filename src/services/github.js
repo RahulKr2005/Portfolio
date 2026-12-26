@@ -1,12 +1,26 @@
 const GITHUB_USERNAME = "RahulKr2005";
-const CACHE_KEY = `gh_repos_${GITHUB_USERNAME}_v1`;
+const CACHE_KEY = `gh_repos_${GITHUB_USERNAME}_v2`;
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-// Repositories already highlighted in Featured Projects (lowercase for matching)
-const FEATURED_REPO_NAMES = new Set([
+// Excluded repositories:
+// - rainfallback & rainfallfront: backend/frontend components merged into the unified Rainfall project
+// - rahulkr2005: GitHub profile README repo
+// - curated project repos already represented with verified metadata & status in ProjectsInfo
+const EXCLUDED_REPO_NAMES = new Set([
+  "rainfallback",
+  "rainfallfront",
+  "rahulkr2005",
   "rainfall-inundation-prediction",
   "interview-coach-ai",
   "greengrid-smart-energy",
+  "task-flow-ai",
+  "task-manager",
+  "calculator",
+  "ticktacktoe",
+  "portfolio",
+  "e-commerce-website",
+  "leetcode",
+  "blog-platform-with-comments",
 ]);
 
 function isValidHttpUrl(value) {
@@ -26,9 +40,7 @@ export function normalizeGitHubRepos(repos) {
     .filter((repo) => {
       if (!repo || repo.private || repo.fork) return false;
       const lowerName = String(repo.name || "").toLowerCase();
-      if (!lowerName || lowerName === GITHUB_USERNAME.toLowerCase()) return false;
-      if (FEATURED_REPO_NAMES.has(lowerName)) return false;
-      // Exclude completely empty repos with no code, no language, and no description
+      if (!lowerName || EXCLUDED_REPO_NAMES.has(lowerName)) return false;
       if (repo.size === 0 && !repo.language && !repo.description) return false;
       return true;
     })
@@ -38,23 +50,29 @@ export function normalizeGitHubRepos(repos) {
         .filter(Boolean)
         .filter((v, idx, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx);
 
+      const demo = isValidHttpUrl(repo.homepage) ? repo.homepage.trim() : null;
+      const status = demo ? "LIVE" : "SOURCE CODE AVAILABLE";
+
       return {
-        id: repo.id,
-        name: repo.name,
-        description: repo.description ? repo.description.trim() : null,
-        language: repo.language || null,
-        tags,
-        stars: Number(repo.stargazers_count || 0),
-        forks: Number(repo.forks_count || 0),
+        id: `gh-${repo.id}`,
+        title: repo.name.replace(/[-_]+/g, " "),
+        description: repo.description ? repo.description.trim() : "Public GitHub repository.",
+        language: repo.language || "Code",
+        category: repo.language || "Software Project",
+        filterCategories: [
+          ...(repo.language ? [repo.language] : []),
+          ...topics,
+        ],
+        tags: tags.length > 0 ? tags : ["GitHub"],
+        status,
+        featured: false,
         github: repo.html_url,
-        demo: isValidHttpUrl(repo.homepage) ? repo.homepage.trim() : null,
-        updatedAt: repo.updated_at,
+        demo,
       };
     });
 }
 
 export async function fetchPublicGitHubRepos(signal) {
-  // Check sessionStorage cache first
   try {
     const cachedRaw = sessionStorage.getItem(CACHE_KEY);
     if (cachedRaw) {
@@ -78,11 +96,11 @@ export async function fetchPublicGitHubRepos(signal) {
   );
 
   if (response.status === 403 || response.status === 429) {
-    throw new Error("GitHub API rate limit reached. Please try again in a few minutes.");
+    throw new Error("GitHub API rate limit reached. Showing curated projects.");
   }
 
   if (!response.ok) {
-    throw new Error(`Unable to fetch GitHub repositories (HTTP ${response.status}).`);
+    throw new Error(`Unable to sync additional GitHub repositories (HTTP ${response.status}).`);
   }
 
   const rawRepos = await response.json();

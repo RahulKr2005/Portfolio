@@ -111,13 +111,14 @@ export const SkillsInfo = [
 ];
 
 export const ProjectsInfo = [
+  // 1. Featured Projects
   {
     id: 1,
     slug: "rainfall-inundation-prediction",
-    title: "AI/ML-Based Heavy Rainfall Early Warning & Inundation Prediction System",
+    title: "AI/ML-Based Rainfall Prediction & Inundation System",
     shortTitle: "Rainfall Early Warning & Inundation AI",
     description:
-      "Developed a system for heavy rainfall early warning and inundation prediction with weather data fusion and interactive geospatial risk alerts.",
+      "Unified full-stack and machine learning platform combining weather data fusion, FastAPI inference, and interactive GIS risk alerts for heavy rainfall early warning and inundation prediction.",
     previewImage: rainfallPreview,
     highlights: [
       "Developed a system for heavy rainfall early warning and inundation prediction.",
@@ -132,9 +133,10 @@ export const ProjectsInfo = [
       "PostgreSQL",
       "Google Maps API",
     ],
-    category: "AI/ML & Full Stack",
+    category: "AI/ML & Data Science",
+    filterCategories: ["Full Stack Development", "Python", "AI/ML", "Data Science"],
+    status: "SOURCE CODE AVAILABLE",
     github: "https://github.com/RahulKr2005/rainfall-inundation-prediction",
-    demo: "http://15.135.217.134/",
     featured: true,
     caseStudy: {
       subtitle: "SIH26071 • Operational & Scientifically Honest Research Prototype for Delhi-NCR (28.30°N–28.88°N, 76.84°E–77.45°E)",
@@ -237,6 +239,26 @@ export const ProjectsInfo = [
   },
   {
     id: 2,
+    slug: "greengrid-smart-energy",
+    title: "GreenGrid Smart Energy Management",
+    description:
+      "Smart energy management system to monitor electricity consumption, estimate costs, and analyze usage trends across a 50,000+ record dataset.",
+    highlights: [
+      "Developed a smart energy management system to monitor and analyse energy consumption.",
+      "Built dashboards for energy usage, estimated costs, and consumption trends.",
+      "Implemented Django REST APIs for data processing and billing calculations.",
+      "Worked with an energy dataset containing 50,000+ records.",
+    ],
+    tags: ["React.js", "Django", "Python", "MySQL", "REST APIs"],
+    category: "Full Stack & Data Science",
+    filterCategories: ["Full Stack Development", "Python", "Data Science"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/GreenGrid-Smart-Energy",
+    demo: "https://greengridsmartenergy.netlify.app",
+    featured: true,
+  },
+  {
+    id: 3,
     slug: "interviewcoach-ai",
     title: "InterviewCoach AI",
     description:
@@ -248,26 +270,123 @@ export const ProjectsInfo = [
     ],
     tags: ["React.js", "Node.js", "Express.js", "MongoDB", "AI API"],
     category: "AI/ML & Full Stack",
+    filterCategories: ["Full Stack Development", "AI/ML"],
+    status: "SOURCE CODE AVAILABLE",
     github: "https://github.com/RahulKr2005/Interview-Coach-AI",
     featured: true,
   },
+
+  // 2. Live Deployed Projects
   {
-    id: 3,
-    slug: "greengrid-smart-energy",
-    title: "GreenGrid Smart Energy Management",
+    id: 4,
+    slug: "developer-portfolio",
+    title: "Developer Portfolio & OTP Contact System",
     description:
-      "Smart energy management system to monitor consumption, estimate costs, and analyze usage trends across a 50,000+ record dataset.",
-    highlights: [
-      "Developed a smart energy management system to monitor and analyse energy consumption.",
-      "Built dashboards for energy usage, estimated costs, and consumption trends.",
-      "Implemented Django REST APIs for data processing and billing calculations.",
-      "Worked with an energy dataset containing 50,000+ records.",
-    ],
-    tags: ["React.js", "Django", "Python", "MySQL", "REST APIs"],
-    category: "Full Stack",
-    github: "https://github.com/RahulKr2005/GreenGrid-Smart-Energy",
-    demo: "https://greengridsmartenergy.netlify.app",
-    featured: true,
+      "Production developer portfolio built with React, Tailwind CSS, Netlify Functions, and an Express backend featuring email deliverability checks and 6-digit OTP verification.",
+    tags: ["React.js", "Node.js", "Express.js", "Tailwind CSS", "Netlify", "CI/CD"],
+    category: "Full Stack & DevOps",
+    filterCategories: ["Full Stack Development", "DevOps"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/Portfolio",
+    demo: "https://rahul-kumar-dev.netlify.app/",
+    featured: false,
+  },
+  {
+    id: 5,
+    slug: "taskflow-ai",
+    title: "TaskFlow AI",
+    description:
+      "AI-powered task and productivity management platform that helps users organize, prioritize, and track tasks efficiently through a clean workflow.",
+    tags: ["React.js", "Node.js", "Express.js", "MongoDB", "AI/ML"],
+    category: "AI/ML & Full Stack",
+    filterCategories: ["Full Stack Development", "AI/ML"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/Task-Flow-AI",
+    demo: "https://taskflowdevai.netlify.app/",
+    featured: false,
+  },
+  {
+    id: 6,
+    slug: "task-manager",
+    title: "Task Management Application",
+    description:
+      "Task and workflow management application featuring dynamic CRUD operations, priority tagging, search filtering, and progress tracking.",
+    tags: ["JavaScript", "HTML5", "CSS3", "CRUD"],
+    category: "Full Stack Development",
+    filterCategories: ["Full Stack Development"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/task-manager",
+    demo: "https://addyourtaskapp.netlify.app/",
+    featured: false,
+  },
+  {
+    id: 7,
+    slug: "advanced-modern-calculator",
+    title: "Advanced Modern Calculator",
+    description:
+      "Responsive web-based calculator built using HTML, CSS, and JavaScript featuring basic & scientific calculations, history, keyboard shortcuts, and dark/light mode.",
+    tags: ["JavaScript", "HTML5", "CSS3", "Responsive UI"],
+    category: "Frontend Development",
+    filterCategories: ["Full Stack Development"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/Calculator",
+    demo: "https://usecalculatorapp.netlify.app/",
+    featured: false,
+  },
+  {
+    id: 8,
+    slug: "neon-tic-tac-toe",
+    title: "Neon Glow Tic-Tac-Toe Game",
+    description:
+      "Interactive neon-themed Tic-Tac-Toe web game featuring glowing animations, two-player local gameplay, win-streak tracking, and winning line highlights.",
+    tags: ["JavaScript", "HTML5", "CSS3", "Game Logic"],
+    category: "Frontend Development",
+    filterCategories: ["Full Stack Development"],
+    status: "LIVE",
+    github: "https://github.com/RahulKr2005/ticktacktoe",
+    demo: "https://freetictacgame.netlify.app/",
+    featured: false,
+  },
+
+  // 3. Completed Projects (Source Code Available)
+  {
+    id: 9,
+    slug: "ecommerce-website",
+    title: "E-Commerce Website",
+    description:
+      "Multi-page e-commerce web application featuring Home, Login, Registration, Products, Cart, and Payment pages with user authentication and product browsing.",
+    tags: ["JavaScript", "HTML5", "CSS3", "E-Commerce"],
+    category: "Full Stack Development",
+    filterCategories: ["Full Stack Development"],
+    status: "SOURCE CODE AVAILABLE",
+    github: "https://github.com/RahulKr2005/E-Commerce-website",
+    featured: false,
+  },
+  {
+    id: 10,
+    slug: "leetcode-java-dsa",
+    title: "LeetCode DSA Solutions (Java)",
+    description:
+      "Curated collection of 150+ Data Structures and Algorithms solutions implemented in Java for coding interview preparation and algorithmic problem solving.",
+    tags: ["Java", "DSA", "Algorithms", "Problem Solving"],
+    category: "Java & DSA",
+    filterCategories: ["Java"],
+    status: "SOURCE CODE AVAILABLE",
+    github: "https://github.com/RahulKr2005/LEETCODE",
+    featured: false,
+  },
+  {
+    id: 11,
+    slug: "blog-platform-with-comments",
+    title: "Blog Platform with Comments",
+    description:
+      "Web-based blogging platform supporting article publishing and interactive reader comments.",
+    tags: ["HTML5", "CSS3", "JavaScript"],
+    category: "Full Stack Development",
+    filterCategories: ["Full Stack Development"],
+    status: "SOURCE CODE AVAILABLE",
+    github: "https://github.com/RahulKr2005/blog-platform-with-comments",
+    featured: false,
   },
 ];
 
