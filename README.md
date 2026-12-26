@@ -45,13 +45,32 @@ cd portfolio
 npm install
 ```
 
-### 3. Start development server
+### 3. Configure environment variables
+Copy `.env.example` to `.env` and fill in your API keys:
+```bash
+cp .env.example .env
+```
+- **Email Delivery** (configure one):
+  - **Resend:** Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM`
+  - **SendGrid:** Set `EMAIL_PROVIDER=sendgrid`, `SENDGRID_API_KEY`, and `EMAIL_FROM`
+  - **SMTP (Nodemailer):** Set `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`
+- **Email Verification API (optional, supplements built-in syntax + disposable + DNS MX checks):**
+  - Set `EMAIL_VERIFICATION_PROVIDER` (`abstract`, `zerobounce`, or `kickbox`) and `EMAIL_VERIFICATION_API_KEY`
+- **Cloudflare Turnstile (optional):**
+  - Set `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY`
+
+### 4. Start backend API & frontend dev server
+Run the backend API server in one terminal and the Vite frontend in another:
+```bash
+npm run server
+```
 ```bash
 npm run dev
 ```
 
-### 4. Build for production
+### 5. Run tests & build for production
 ```bash
+npm test
 npm run build
 ```
 

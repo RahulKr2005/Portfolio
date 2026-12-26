@@ -1,4 +1,4 @@
-import { FaLinkedin, FaGithub, FaArrowUp } from "react-icons/fa";
+import { FaLinkedin, FaGithub, FaArrowUp, FaEnvelope } from "react-icons/fa";
 
 const Footer = () => {
   const handleScroll = (sectionId) => {
@@ -16,6 +16,8 @@ const Footer = () => {
     { name: "About", id: "about" },
     { name: "Skills", id: "skills" },
     { name: "Projects", id: "projects" },
+    { name: "Achievements", id: "achievements" },
+    { name: "Experience", id: "experience" },
     { name: "Education", id: "education" },
     { name: "Contact", id: "contact" },
   ];
@@ -64,6 +66,13 @@ const Footer = () => {
             aria-label="LinkedIn"
           >
             <FaLinkedin size={18} />
+          </a>
+          <a
+            href="mailto:r26056824@gmail.com"
+            className="p-3 rounded-full bg-gray-900 border border-purple-500/20 text-gray-300 hover:text-purple-400 hover:border-purple-500/60 transition-transform transform hover:scale-110 shadow-md"
+            aria-label="Email"
+          >
+            <FaEnvelope size={18} />
           </a>
         </div>
 

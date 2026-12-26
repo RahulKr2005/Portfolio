@@ -64,13 +64,25 @@ const Education = () => {
               </div>
 
               {/* Description */}
-              <p className="text-gray-300 text-sm sm:text-base leading-relaxed mb-6">
-                {item.description}
-              </p>
+              <div className="space-y-3 mb-6">
+                {(Array.isArray(item.description)
+                  ? item.description
+                  : [item.description]
+                ).map((para, idx) => (
+                  <p
+                    key={idx}
+                    className="text-gray-300 text-sm sm:text-base leading-relaxed"
+                  >
+                    {para}
+                  </p>
+                ))}
+              </div>
 
               {/* Highlights */}
               <div>
-                <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Key Focus Areas:</h4>
+                <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+                  Key Areas of Expertise:
+                </h4>
                 <div className="flex flex-wrap gap-2">
                   {item.highlights.map((highlight) => (
                     <span

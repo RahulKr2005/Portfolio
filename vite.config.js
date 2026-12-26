@@ -17,4 +17,12 @@ const stripRedirectFromBuild = () => ({
 export default defineConfig({
   plugins: [stripRedirectFromBuild(), react()],
   base: './',
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
+  },
 })

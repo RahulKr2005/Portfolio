@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import {
@@ -13,17 +13,102 @@ import {
   FaSpinner,
   FaCheckCircle,
   FaExclamationCircle,
+  FaShieldAlt,
 } from "react-icons/fa";
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || "";
+
+const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const formatSeconds = (totalSeconds) => {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+};
+
 const Contact = () => {
-  const form = useRef();
+  const turnstileRef = useRef(null);
+  const turnstileWidgetId = useRef(null);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+
+  // Email OTP verification state
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [challengeToken, setChallengeToken] = useState("");
+  const [verificationToken, setVerificationToken] = useState("");
+  const [otpExpiresIn, setOtpExpiresIn] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Form submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [senderInfo, setSenderInfo] = useState({ name: "", email: "" });
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   const directEmail = "r26056824@gmail.com";
+
+  // Countdown timers for OTP expiry (5 min) and resend cooldown (60s)
+  useEffect(() => {
+    if (otpExpiresIn <= 0 && resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpExpiresIn((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpExpiresIn, resendCooldown]);
+
+  // Optional Cloudflare Turnstile widget
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || isSuccess) return;
+
+    const renderWidget = () => {
+      if (!window.turnstile || !turnstileRef.current) return;
+      if (turnstileWidgetId.current !== null) return;
+      turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: "dark",
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+      return;
+    }
+
+    const existingScript = document.querySelector('script[data-turnstile="true"]');
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.defer = true;
+      script.dataset.turnstile = "true";
+      script.onload = renderWidget;
+      document.head.appendChild(script);
+    } else {
+      existingScript.addEventListener("load", renderWidget);
+      return () => existingScript.removeEventListener("load", renderWidget);
+    }
+  }, [isSuccess]);
+
+  const resetTurnstile = () => {
+    if (window.turnstile && turnstileWidgetId.current !== null) {
+      window.turnstile.reset(turnstileWidgetId.current);
+      setTurnstileToken("");
+    }
+  };
 
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(directEmail);
@@ -36,104 +121,249 @@ const Contact = () => {
     setTimeout(() => setCopied(false), 3000);
   };
 
+  const handleEmailChange = (e) => {
+    const nextEmail = e.target.value;
+    setEmail(nextEmail);
+    if (isEmailVerified || otpSent || verificationToken || challengeToken) {
+      setIsEmailVerified(false);
+      setOtpSent(false);
+      setChallengeToken("");
+      setVerificationToken("");
+      setOtp("");
+      setOtpExpiresIn(0);
+      setResendCooldown(0);
+    }
+    if (errorMessage) setErrorMessage("");
+  };
+
+  const handleSendOtp = async () => {
+    setErrorMessage("");
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail || !EMAIL_FORMAT_RE.test(trimmedEmail)) {
+      const msg = "Invalid email address.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    if (TURNSTILE_SITE_KEY && !turnstileToken) {
+      const msg = "Please complete the security verification check.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    setIsSendingOtp(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/contact/send-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          turnstileToken,
+          website: honeypot,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        const msg = data.message || "Invalid email address.";
+        setErrorMessage(msg);
+        toast.error(msg, { position: "top-right", theme: "dark" });
+        if (data.retryAfterSeconds) {
+          setResendCooldown(data.retryAfterSeconds);
+        }
+        return;
+      }
+
+      setOtpSent(true);
+      setIsEmailVerified(false);
+      setChallengeToken(data.challengeToken || "");
+      setVerificationToken("");
+      setOtp("");
+      setOtpExpiresIn(data.expiresInSeconds || 300);
+      setResendCooldown(data.cooldownSeconds || 60);
+      toast.success(data.message || "OTP sent successfully.", {
+        position: "top-right",
+        autoClose: 4000,
+        theme: "dark",
+      });
+    } catch {
+      const msg = "Something went wrong. Please check your connection and try again.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setErrorMessage("");
+    const trimmedOtp = otp.trim();
+
+    if (!/^\d{6}$/.test(trimmedOtp)) {
+      const msg = "Please enter the 6-digit OTP sent to your email.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    if (otpExpiresIn <= 0) {
+      const msg = "OTP expired. Please request a new OTP.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/contact/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          otp: trimmedOtp,
+          challengeToken,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success || !data.verificationToken) {
+        const msg = data.message || "Invalid OTP.";
+        setErrorMessage(msg);
+        toast.error(msg, { position: "top-right", theme: "dark" });
+        return;
+      }
+
+      setIsEmailVerified(true);
+      setVerificationToken(data.verificationToken);
+      setOtpExpiresIn(0);
+      toast.success(data.message || "OTP verified successfully.", {
+        position: "top-right",
+        autoClose: 3500,
+        theme: "dark",
+      });
+    } catch {
+      const msg = "Something went wrong while verifying OTP.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
   const sendEmail = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setErrorMessage("");
 
-    const formData = new FormData(form.current);
-    const name = formData.get("user_name")?.toString().trim() || "";
-    const email = formData.get("user_email")?.toString().trim() || "";
-    const subject = formData.get("subject")?.toString().trim() || "Portfolio Inquiry";
-    const message = formData.get("message")?.toString().trim() || "";
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedSubject = subject.trim();
+    const trimmedMessage = message.trim();
 
-    setSenderInfo({ name, email });
+    if (trimmedName.length < 2) {
+      const msg = "Name is required and must be at least 2 characters.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
 
-    // Gmail Web direct compose fallback link
-    const gmailFallbackUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
-      directEmail
-    )}&su=${encodeURIComponent(subject + " - " + name)}&body=${encodeURIComponent(
-      "Sender Name: " + name + "\nSender Email: " + email + "\n\nMessage:\n" + message
-    )}`;
+    if (!trimmedEmail || !EMAIL_FORMAT_RE.test(trimmedEmail)) {
+      const msg = "Invalid email address.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    if (!isEmailVerified || !verificationToken) {
+      const msg = "Email verification required. Please verify your email with OTP first.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    if (trimmedSubject.length < 2) {
+      const msg = "Subject is required and must be at least 2 characters.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    if (trimmedMessage.length < 10) {
+      const msg = "Message is required and must be at least 10 characters.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSenderInfo({ name: trimmedName, email: trimmedEmail });
 
     try {
-      // Direct FormSubmit AJAX endpoint — delivers directly to r26056824@gmail.com
-      const response = await fetch(`https://formsubmit.co/ajax/${directEmail}`, {
+      const response = await fetch(`${API_BASE}/api/contact/send-message`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name,
-          email: email,
-          subject: subject,
-          message: message,
-          _captcha: "false",
-          _replyto: email,
-          _template: "table",
-          _subject: `New Portfolio Message from ${name}: ${subject}`,
+          name: trimmedName,
+          email: trimmedEmail,
+          subject: trimmedSubject,
+          message: trimmedMessage,
+          verificationToken,
+          turnstileToken,
+          website: honeypot,
         }),
       });
 
       const result = await response.json().catch(() => ({}));
 
-      if (response.ok && (result.success === "true" || result.success === true)) {
+      if (response.ok && result.success) {
         setIsSuccess(true);
-        if (form.current) form.current.reset();
-        toast.success("Message sent successfully directly to Rahul's inbox! 🚀", {
+        setName("");
+        setEmail("");
+        setSubject("");
+        setMessage("");
+        setOtp("");
+        setOtpSent(false);
+        setIsEmailVerified(false);
+        setVerificationToken("");
+        setOtpExpiresIn(0);
+        setResendCooldown(0);
+        resetTurnstile();
+        toast.success("Message sent successfully.", {
           position: "top-right",
           autoClose: 5000,
           theme: "dark",
         });
-      } else if (result.message && result.message.toLowerCase().includes("activation")) {
-        setIsSuccess(true);
-        if (form.current) form.current.reset();
-        toast.info(
-          "Message submitted! Rahul, check your inbox (r26056824@gmail.com) to click 'Activate Form' if this is the first submission.",
-          {
-            position: "top-right",
-            autoClose: 8000,
-            theme: "dark",
-          }
-        );
       } else {
-        throw new Error(result.message || "Failed to submit form directly");
+        const msg = result.message || "Something went wrong.";
+        setErrorMessage(msg);
+        toast.error(msg, { position: "top-right", theme: "dark" });
       }
-    } catch (err) {
-      console.warn("Direct submission fallback triggered:", err);
-      setErrorMessage(
-        "Network issue sending directly. You can send your message with 1-click via Gmail Web below."
-      );
-      // Fallback: Open Gmail Web so the message is never lost
-      window.open(gmailFallbackUrl, "_blank");
-      toast.info(
-        "Opening Gmail compose so you can send your message directly to r26056824@gmail.com! ✉️",
-        {
-          position: "top-right",
-          autoClose: 6000,
-          theme: "dark",
-        }
-      );
+    } catch {
+      const msg = "Something went wrong. Please try again later.";
+      setErrorMessage(msg);
+      toast.error(msg, { position: "top-right", theme: "dark" });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleOpenGmailDirect = () => {
-    if (!form.current) return;
-    const formData = new FormData(form.current);
-    const name = formData.get("user_name")?.toString().trim() || "";
-    const email = formData.get("user_email")?.toString().trim() || "";
-    const subject = formData.get("subject")?.toString().trim() || "Portfolio Inquiry";
-    const message = formData.get("message")?.toString().trim() || "";
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedSubject = subject.trim() || "Portfolio Inquiry";
+    const trimmedMessage = message.trim();
 
     const url = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
       directEmail
-    )}&su=${encodeURIComponent(subject + (name ? " - " + name : ""))}&body=${encodeURIComponent(
-      (name ? "Sender Name: " + name + "\n" : "") +
-      (email ? "Sender Email: " + email + "\n\n" : "\n") +
-      "Message:\n" + message
+    )}&su=${encodeURIComponent(
+      trimmedSubject + (trimmedName ? " - " + trimmedName : "")
+    )}&body=${encodeURIComponent(
+      (trimmedName ? "Sender Name: " + trimmedName + "\n" : "") +
+        (trimmedEmail ? "Sender Email: " + trimmedEmail + "\n\n" : "\n") +
+        "Message:\n" +
+        trimmedMessage
     )}`;
     window.open(url, "_blank");
   };
@@ -251,7 +481,7 @@ const Contact = () => {
               Send Me A Message 📩
             </h3>
             <p className="text-xs sm:text-sm text-gray-300 mb-6">
-              Enter your details below and send your message directly to{" "}
+              Verify your email with a 6-digit OTP and send your message directly to{" "}
               <strong className="text-purple-300">{directEmail}</strong>.
             </p>
 
@@ -262,9 +492,8 @@ const Contact = () => {
                 </div>
                 <h4 className="text-2xl font-extrabold text-white mb-2">Message Delivered! 🎉</h4>
                 <p className="text-sm text-gray-300 max-w-md mx-auto mb-4 leading-relaxed">
-                  Thank you, <strong className="text-purple-300">{senderInfo.name || "friend"}</strong>! Your message was sent directly to Rahul&apos;s email (<strong className="text-purple-300">{directEmail}</strong>). A reply will be sent to your email (<strong className="text-purple-300">{senderInfo.email}</strong>) shortly.
+                  Thank you, <strong className="text-purple-300">{senderInfo.name || "friend"}</strong>! Your message was sent directly to Rahul&apos;s email (<strong className="text-purple-300">{directEmail}</strong>). A reply will be sent to your verified email (<strong className="text-purple-300">{senderInfo.email}</strong>) shortly.
                 </p>
-
 
                 <button
                   type="button"
@@ -275,7 +504,19 @@ const Contact = () => {
                 </button>
               </div>
             ) : (
-              <form ref={form} onSubmit={sendEmail} className="space-y-5">
+              <form onSubmit={sendEmail} noValidate className="space-y-5">
+                {/* Honeypot anti-spam field */}
+                <div className="hidden" aria-hidden="true">
+                  <input
+                    type="text"
+                    name="website"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
+
                 {errorMessage && (
                   <div className="p-3.5 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
                     <FaExclamationCircle className="text-red-400 shrink-0 text-sm" />
@@ -289,30 +530,131 @@ const Contact = () => {
                     <input
                       type="text"
                       name="user_name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
                       placeholder="Enter your name"
                       required
+                      maxLength={100}
                       className="w-full p-3.5 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm border border-purple-500/20 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-300 mb-2">Your Email *</label>
-                    <input
-                      type="email"
-                      name="user_email"
-                      placeholder="Enter your email"
-                      required
-                      className="w-full p-3.5 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm border border-purple-500/20 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
-                    />
+                    <label className="block text-xs font-semibold text-gray-300 mb-2">
+                      Your Email *
+                      {isEmailVerified && (
+                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-emerald-400 font-semibold">
+                          <FaCheckCircle /> Verified
+                        </span>
+                      )}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        name="user_email"
+                        value={email}
+                        onChange={handleEmailChange}
+                        placeholder="Enter your email"
+                        required
+                        maxLength={254}
+                        className="w-full p-3.5 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm border border-purple-500/20 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
+                      />
+                      {!isEmailVerified && (
+                        <button
+                          type="button"
+                          onClick={handleSendOtp}
+                          disabled={isSendingOtp || resendCooldown > 0}
+                          className="shrink-0 px-3.5 py-2 rounded-xl bg-purple-900/50 hover:bg-purple-800/70 disabled:opacity-60 disabled:cursor-not-allowed border border-purple-500/30 text-purple-200 text-xs font-semibold transition flex items-center gap-1.5"
+                          title="Send 6-digit verification OTP"
+                        >
+                          {isSendingOtp ? (
+                            <FaSpinner className="animate-spin" />
+                          ) : (
+                            <FaShieldAlt className="text-purple-400" />
+                          )}
+                          <span>
+                            {isSendingOtp
+                              ? "Sending..."
+                              : resendCooldown > 0
+                                ? `${resendCooldown}s`
+                                : otpSent
+                                  ? "Resend"
+                                  : "Verify"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {/* OTP Verification Box */}
+                {otpSent && !isEmailVerified && (
+                  <div className="p-4 rounded-xl bg-purple-950/30 border border-purple-500/30 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-gray-300 font-medium">
+                        Enter the 6-digit OTP sent to{" "}
+                        <strong className="text-purple-300">{email.trim()}</strong>
+                      </span>
+                      {otpExpiresIn > 0 ? (
+                        <span className="text-purple-300 font-semibold">
+                          Expires in {formatSeconds(otpExpiresIn)}
+                        </span>
+                      ) : (
+                        <span className="text-red-400 font-semibold">
+                          OTP expired
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                        placeholder="Enter 6-digit OTP"
+                        className="flex-1 p-3 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm tracking-[0.25em] font-semibold border border-purple-500/30 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVerifyOtp}
+                        disabled={isVerifyingOtp || otp.length !== 6 || otpExpiresIn <= 0}
+                        className="px-5 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2"
+                      >
+                        {isVerifyingOtp ? (
+                          <>
+                            <FaSpinner className="animate-spin" />
+                            <span>Verifying...</span>
+                          </>
+                        ) : (
+                          <>
+                            <FaCheck />
+                            <span>Verify OTP</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSendOtp}
+                        disabled={isSendingOtp || resendCooldown > 0}
+                        className="px-4 py-3 rounded-xl bg-gray-900 hover:bg-gray-800 disabled:opacity-60 disabled:cursor-not-allowed border border-purple-500/30 text-purple-200 font-semibold text-xs transition"
+                      >
+                        {resendCooldown > 0 ? `Resend (${resendCooldown}s)` : "Resend OTP"}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-2">Subject *</label>
                   <input
                     type="text"
                     name="subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
                     placeholder="What is this message about?"
                     required
+                    maxLength={150}
                     className="w-full p-3.5 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm border border-purple-500/20 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
                   />
                 </div>
@@ -321,20 +663,34 @@ const Contact = () => {
                   <label className="block text-xs font-semibold text-gray-300 mb-2">Message *</label>
                   <textarea
                     name="message"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
                     placeholder="Type your message here..."
                     rows="4"
                     required
+                    maxLength={5000}
                     className="w-full p-3.5 rounded-xl bg-gray-900/90 text-white placeholder-gray-500 text-sm border border-purple-500/20 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
                   />
                 </div>
 
+                {TURNSTILE_SITE_KEY && (
+                  <div ref={turnstileRef} className="pt-1" />
+                )}
+
+                {!isEmailVerified && (
+                  <p className="text-xs text-purple-300/90 flex items-center gap-1.5">
+                    <FaShieldAlt className="text-purple-400 shrink-0" />
+                    <span>Email verification required before sending your message.</span>
+                  </p>
+                )}
+
                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !isEmailVerified}
                     className={`flex-1 py-4 rounded-xl text-white font-bold text-sm sm:text-base transition-all duration-300 shadow-[0_0_20px_rgba(130,69,236,0.5)] flex items-center justify-center gap-2 ${
-                      isSubmitting
-                        ? "bg-purple-800/80 cursor-not-allowed opacity-80"
+                      isSubmitting || !isEmailVerified
+                        ? "bg-purple-800/80 cursor-not-allowed opacity-60"
                         : "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 transform hover:scale-[1.01]"
                     }`}
                   >

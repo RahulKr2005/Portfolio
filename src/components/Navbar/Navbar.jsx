@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
+import PropTypes from "prop-types";
 import { FiMenu, FiX } from "react-icons/fi";
 import { FaGithub, FaLinkedin, FaPaperPlane } from "react-icons/fa";
 
-const Navbar = () => {
+const Navbar = ({ onNavigateSection }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("about");
   const [isScrolled, setIsScrolled] = useState(false);
@@ -11,7 +12,15 @@ const Navbar = () => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 40);
 
-      const sections = ["about", "skills", "projects", "education", "contact"];
+      const sections = [
+        "about",
+        "skills",
+        "projects",
+        "achievements",
+        "experience",
+        "education",
+        "contact",
+      ];
       const scrollPosition = window.scrollY + 200;
 
       for (const sectionId of sections) {
@@ -35,6 +44,11 @@ const Navbar = () => {
     setActiveSection(sectionId);
     setIsOpen(false);
 
+    if (onNavigateSection) {
+      onNavigateSection(sectionId);
+      return;
+    }
+
     const section = document.getElementById(sectionId);
     if (section) {
       section.scrollIntoView({ behavior: "smooth" });
@@ -45,6 +59,8 @@ const Navbar = () => {
     { id: "about", label: "About" },
     { id: "skills", label: "Skills" },
     { id: "projects", label: "Projects" },
+    { id: "achievements", label: "Achievements" },
+    { id: "experience", label: "Experience" },
     { id: "education", label: "Education" },
     { id: "contact", label: "Contact" },
   ];
@@ -72,12 +88,12 @@ const Navbar = () => {
         </div>
 
         {/* Desktop Navigation Links */}
-        <ul className="hidden md:flex items-center space-x-1 lg:space-x-2 bg-gray-950/40 p-1.5 rounded-full border border-purple-500/20 backdrop-blur-md">
+        <ul className="hidden lg:flex items-center space-x-1 bg-gray-950/40 p-1.5 rounded-full border border-purple-500/20 backdrop-blur-md">
           {menuItems.map((item) => (
             <li key={item.id}>
               <button
                 onClick={() => handleMenuItemClick(item.id)}
-                className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${
+                className={`px-3.5 py-2 rounded-full text-xs xl:text-sm font-medium transition-all duration-300 ${
                   activeSection === item.id
                     ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_0_15px_rgba(130,69,236,0.5)] font-semibold"
                     : "text-gray-300 hover:text-white hover:bg-purple-900/30"
@@ -90,7 +106,7 @@ const Navbar = () => {
         </ul>
 
         {/* Right CTA & Social Icons */}
-        <div className="hidden md:flex items-center space-x-4">
+        <div className="hidden lg:flex items-center space-x-4">
           <a
             href="https://github.com/RahulKr2005"
             target="_blank"
@@ -120,7 +136,7 @@ const Navbar = () => {
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="md:hidden flex items-center gap-3">
+        <div className="lg:hidden flex items-center gap-3">
           <button
             onClick={() => setIsOpen(!isOpen)}
             className="p-2 rounded-xl bg-purple-950/60 border border-purple-500/30 text-purple-300 focus:outline-none"
@@ -134,7 +150,7 @@ const Navbar = () => {
 
       {/* Mobile Drawer Menu */}
       {isOpen && (
-        <div className="md:hidden absolute top-full left-0 w-full px-[6vw] pt-4 pb-6 bg-[#050414]/95 border-b border-purple-500/30 backdrop-blur-2xl shadow-2xl transition-all duration-300">
+        <div className="lg:hidden absolute top-full left-0 w-full px-[6vw] pt-4 pb-6 bg-[#050414]/95 border-b border-purple-500/30 backdrop-blur-2xl shadow-2xl transition-all duration-300">
           <ul className="flex flex-col space-y-3">
             {menuItems.map((item) => (
               <li key={item.id}>
@@ -183,6 +199,10 @@ const Navbar = () => {
       )}
     </nav>
   );
+};
+
+Navbar.propTypes = {
+  onNavigateSection: PropTypes.func,
 };
 
 export default Navbar;

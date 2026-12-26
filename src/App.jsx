@@ -1,13 +1,65 @@
+import { useState, useEffect } from "react";
 import Navbar from "./components/Navbar/Navbar";
 import About from "./components/About/About";
 import Skills from "./components/Skills/Skills";
 import Projects from "./components/Projects/Projects";
+import ProjectCaseStudy from "./components/Projects/ProjectCaseStudy";
 import Education from "./components/Education/Education";
+import Achievements from "./components/Achievements/Achievements";
+import ExperienceCertifications from "./components/Experience/ExperienceCertifications";
 import Contact from "./components/Contact/Contact";
 import Footer from "./components/Footer/Footer";
 import BlurBlob from './components/BlurBlob';
+import { ProjectsInfo } from "./constants";
+
+const getProjectSlugFromUrl = () => {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("project");
+};
 
 const App = () => {
+  const [selectedProjectSlug, setSelectedProjectSlug] = useState(getProjectSlugFromUrl);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setSelectedProjectSlug(getProjectSlugFromUrl());
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const selectedProject = selectedProjectSlug
+    ? ProjectsInfo.find((p) => p.slug === selectedProjectSlug && p.caseStudy)
+    : null;
+
+  const handleSelectProject = (slug) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("project", slug);
+    window.history.pushState({}, "", url);
+    setSelectedProjectSlug(slug);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleExitCaseStudy = (sectionId = "projects") => {
+    if (selectedProjectSlug) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("project");
+      window.history.pushState({}, "", url);
+      setSelectedProjectSlug(null);
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 60);
+    } else if (sectionId) {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  };
+
   return (
     <div className="bg-[#030014] text-white min-h-screen relative overflow-x-hidden selection:bg-purple-500 selection:text-white font-sans">
 
@@ -22,12 +74,23 @@ const App = () => {
       
       {/* App Content */}
       <div className="relative z-10">
-        <Navbar />
-        <About />
-        <Skills />
-        <Projects />
-        <Education />
-        <Contact />
+        <Navbar onNavigateSection={handleExitCaseStudy} />
+        {selectedProject ? (
+          <ProjectCaseStudy
+            project={selectedProject}
+            onBack={() => handleExitCaseStudy("projects")}
+          />
+        ) : (
+          <>
+            <About />
+            <Skills />
+            <Projects onSelectProject={handleSelectProject} />
+            <Achievements />
+            <ExperienceCertifications />
+            <Education />
+            <Contact />
+          </>
+        )}
         <Footer />
       </div>
 
